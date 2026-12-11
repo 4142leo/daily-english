@@ -691,8 +691,15 @@ const speech = (function () {
   try { const r = parseFloat(localStorage.getItem('dt_rate')); if (r >= 0.5 && r <= 1.3) rate = r; } catch (e) {}
   function pickVoice() {
     if (!supported) return;
+    // 多益聽力與 KK 音標以美式為主：優先挑美式英文，再挑音質較好的語音
     const vs = speechSynthesis.getVoices();
-    enVoice = vs.find(v => /^en\b/i.test(v.lang) || /^en[-_]/i.test(v.lang)) ||
+    const en = vs.filter(v => /^en([-_]|$)/i.test(v.lang || ''));
+    const us = en.filter(v => /^en[-_]us$/i.test(v.lang));
+    const GOOD = /natural|neural|enhanced|premium|google|samantha|siri|aria|jenny|guy|ava|allison|zoe/i;
+    const BAD = /compact|novelty|whisper|bells|boing|bubbles|cellos|zarvox|trinoids|bad news|good news|organ|jester|superstar|albert|fred|junior|ralph|kathy|wobble/i;
+    const rank = (v) => (GOOD.test(v.name) ? 4 : 0) + (v.localService === false ? 1 : 0) + (BAD.test(v.name) ? -10 : 0) + (v.default ? 0.5 : 0);
+    const best = (list) => list.slice().sort((a, b) => rank(b) - rank(a))[0];
+    enVoice = (us.length ? best(us) : null) || (en.length ? best(en) : null) ||
               vs.find(v => /english/i.test(v.name)) || null;
   }
   if (supported) { pickVoice(); if ('onvoiceschanged' in speechSynthesis) speechSynthesis.addEventListener('voiceschanged', pickVoice); }
